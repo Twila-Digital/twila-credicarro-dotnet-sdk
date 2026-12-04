@@ -214,6 +214,16 @@ public class IntermediationTests
     }
 
     [Theory]
+    [InlineData(ActionOwner.None)]
+    [InlineData(ActionOwner.Credicarro)]
+    [InlineData(ActionOwner.Integrator)]
+    [InlineData(ActionOwner.Unknown)]
+    public void GetPendingActions_AceiteDoVendedorSemResponsavelCliente_NaoListaADecisao(ActionOwner owner)
+    {
+        Assert.Empty(Details(null, State(ProposalStep.SellerAcceptance, owner), null).GetPendingActions());
+    }
+
+    [Theory]
     [InlineData(SellerPersonType.Individual, "FISICA")]
     [InlineData(SellerPersonType.Company, "JURIDICA")]
     public async Task RequestSellerNotificationAsync_EnviaTipoDePessoaEmailECelularSemChave(SellerPersonType type, string expected)
