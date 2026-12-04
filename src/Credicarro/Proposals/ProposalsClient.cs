@@ -70,4 +70,22 @@ internal sealed class ProposalsClient(HttpClient httpClient) : IProposalsClient
             ApiTransport.CreateJsonRequest(HttpMethod.Post, $"v2/proposal/{proposalId}/document", wireRequest, key),
             cancellationToken);
     }
+
+    public Task RequestSellerNotificationAsync(Guid proposalId, SellerNotificationRequest request, CancellationToken cancellationToken = default) =>
+        PostAsync($"v2/proposal/{proposalId}/seller/notification", ProposalMapper.ToWire(request), cancellationToken);
+
+    public Task SendSellerAsync(Guid proposalId, ProposalSeller seller, CancellationToken cancellationToken = default) =>
+        PostAsync($"v2/proposal/{proposalId}/seller", ProposalMapper.ToWire(seller), cancellationToken);
+
+    public Task SendSellerDecisionAsync(Guid proposalId, SellerDecision decision, CancellationToken cancellationToken = default) =>
+        PostAsync($"v2/proposal/{proposalId}/seller/decision", ProposalMapper.ToWire(decision), cancellationToken);
+
+    public Task SendSellerDepositAccountAsync(Guid proposalId, SellerDepositAccount account, CancellationToken cancellationToken = default) =>
+        PostAsync($"v2/proposal/{proposalId}/seller/deposit-account", ProposalMapper.ToWire(account), cancellationToken);
+
+    public Task SendSellerCompanyAsync(Guid proposalId, SellerCompany company, CancellationToken cancellationToken = default) =>
+        PostAsync($"v2/proposal/{proposalId}/seller/company", ProposalMapper.ToWire(company), cancellationToken);
+
+    private Task PostAsync<T>(string path, T body, CancellationToken cancellationToken) =>
+        ApiTransport.SendAsync(httpClient, ApiTransport.CreateJsonRequest(HttpMethod.Post, path, body), cancellationToken);
 }

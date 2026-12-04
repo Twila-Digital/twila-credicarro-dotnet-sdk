@@ -94,7 +94,10 @@ internal static class WebhookMapper
             ProposalMapper.ToPublic(wire.Comprador),
             ProposalMapper.ToPublic(wire.Vendedor),
             ProposalMapper.ToPublic(wire.Loja),
-            isDetailed);
+            isDetailed)
+        {
+            SellerDetails = ProposalMapper.ToSellerDetails(wire.Vendedor)
+        };
     }
 
     private static ProposalEventReason? ParseEventReason(string? reason) => reason switch
@@ -103,6 +106,8 @@ internal static class WebhookMapper
         "STATUS_ALTERADO" => ProposalEventReason.StatusChanged,
         "ETAPAS_ALTERADAS" => ProposalEventReason.StepsChanged,
         "DOCUMENTOS_ALTERADOS" => ProposalEventReason.DocumentsChanged,
+        "VENDEDOR_ACEITOU" => ProposalEventReason.SellerAccepted,
+        "VENDEDOR_RECUSOU" => ProposalEventReason.SellerRefused,
         _ => ProposalEventReason.Unknown
     };
 }

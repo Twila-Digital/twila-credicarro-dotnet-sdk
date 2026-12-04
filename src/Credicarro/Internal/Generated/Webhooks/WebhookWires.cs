@@ -53,4 +53,4 @@ internal sealed record ProposalWebhookEventWire(
     [property: JsonPropertyName("data_evento")] DateTimeOffset? DataEvento,
     [property: JsonPropertyName("comprador")] ProposalParticipantWire? Comprador,
     [property: JsonPropertyName("loja")] ProposalStoreWire? Loja,
-    [property: JsonPropertyName("vendedor")] ProposalParticipantWire? Vendedor);
+    [property: JsonPropertyName("vendedor")] ProposalSellerWire? Vendedor);
