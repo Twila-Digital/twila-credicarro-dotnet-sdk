@@ -20,6 +20,8 @@ public enum ProposalStep
     Signature = 10,
     Payment = 11,
     ProposalCompleted = 12,
+    SellerAcceptance = 13,
+    CompanyDetails = 14,
 
     [UnknownValue]
     Unknown = -1

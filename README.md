@@ -103,14 +103,18 @@ Para refinanciamento use `GetRefinancingRangeAsync` e `CreateRefinancingAsync` (
 
 ### O que enviar: `GetPendingActions()`
 
-`ProposalDetails.GetPendingActions()` olha cada participante (comprador, vendedor e loja) e lista só o que cabe ao integrador, isto é, quando a etapa ativa tem `ActionOwner == Integrator`:
+`ProposalDetails.GetPendingActions()` olha cada participante (comprador, vendedor e loja) e lista só o que cabe ao integrador, isto é, quando a etapa ativa tem `ActionOwner == Integrator` (e, na intermediação, o aceite do vendedor):
 
-| Etapa ativa | `PendingActionKind` | Como resolver |
-| --- | --- | --- |
-| `DocumentSubmission` (6) | `SendDocuments` | `Proposals.UploadDocumentAsync` para cada tipo em `DocumentTypes` (documentos `Pending`) |
-| `DocumentCorrection` (7) | `CorrectDocuments` | Reenviar os tipos em `DocumentTypes` (documentos `Invalid`) com uma **nova** `Idempotency-Key`; o motivo está em `ProposalDocument.Reason` |
-| `VehicleDetails` (8) | `SendVehicleDetails` | `Proposals.SendVehicleDetailsAsync` |
-| `DepositAccount` (5) | `SendDepositAccount` | `Proposals.SendDepositAccountAsync` (refinanciamento) |
+| Etapa ativa | Participante | `PendingActionKind` | Como resolver |
+| --- | --- | --- | --- |
+| `DocumentSubmission` (6) | Qualquer | `SendDocuments` | `Proposals.UploadDocumentAsync` para cada tipo em `DocumentTypes` (documentos `Pending`) |
+| `DocumentCorrection` (7) | Qualquer | `CorrectDocuments` | Reenviar os tipos em `DocumentTypes` (documentos `Invalid`) com uma **nova** `Idempotency-Key`; o motivo está em `ProposalDocument.Reason` |
+| `VehicleDetails` (8) | Qualquer | `SendVehicleDetails` | `Proposals.SendVehicleDetailsAsync` |
+| `DepositAccount` (5) | Comprador | `SendDepositAccount` | `Proposals.SendDepositAccountAsync` (refinanciamento) |
+| `SellerNotification` (3) | Loja | `NotifySeller` | `Proposals.RequestSellerNotificationAsync` ou `SendSellerAsync` (intermediação) |
+| `SellerAcceptance` (13) | Vendedor | `RecordSellerDecision` | Na notificação própria, `Proposals.SendSellerDecisionAsync`; na notificação pela Credicarro, aguardar o vendedor |
+| `DepositAccount` (5) | Vendedor | `SendSellerDepositAccount` | `Proposals.SendSellerDepositAccountAsync` |
+| `CompanyDetails` (14) | Vendedor lojista | `SendSellerCompany` | `Proposals.SendSellerCompanyAsync` |
 
 ```csharp
 foreach (var acao in proposta.GetPendingActions())
@@ -131,6 +135,36 @@ foreach (var acao in proposta.GetPendingActions())
 ```
 
 O mesmo `ProposalParticipantState` (etapa ativa, etapas concluídas e documentos) vem na consulta e no webhook detalhado. Todo valor numérico tem o código bruto e o nome (`StatusRaw`/`StatusName`, `StepRaw`/`StepName`...); valores novos da API viram `Unknown` sem lançar exceção.
+
+### Intermediação (vendedor terceiro)
+
+Na intermediação, quem vende o veículo é um terceiro: uma pessoa física ou um lojista. A proposta vem com `IsIntermediation == true` e, depois que o vendedor é informado, com `Seller` (etapas e documentos) e `SellerDetails` (tipo de pessoa, decisão, link de biometria e empresa do lojista). Com a proposta aprovada, a loja fica em `SellerNotification` (3):
+
+```csharp
+// Notificação pela Credicarro: a Credicarro convida o vendedor, que decide pelo convite (202).
+await client.Proposals.RequestSellerNotificationAsync(
+    propostaId, new SellerNotificationRequest(SellerPersonType.Individual, "vendedor@exemplo.com", "+55 (11) 99999-9999"));
+
+// Ou informe o vendedor (201). O vendedor pessoa física precisa estar cadastrado antes em Customers.UpsertAsync.
+await client.Proposals.SendSellerAsync(
+    propostaId, ProposalSeller.Individual("Maria da Silva", "98765432100", "vendedor@exemplo.com", "+55 (11) 99999-9999"));
+
+// Notificação própria: você avisa o vendedor e registra a decisão (204).
+await client.Proposals.SendSellerDecisionAsync(propostaId, SellerDecision.Accepted);
+
+// Com o aceite, o vendedor segue pelas próprias etapas.
+await client.Proposals.SendSellerDepositAccountAsync(
+    propostaId, new SellerDepositAccount("98765432100", "001", "1234", "5", "123456", "7", DepositAccountType.Checking));
+
+// Só para o lojista (ProposalSeller.Company), na etapa CompanyDetails (14).
+await client.Proposals.SendSellerCompanyAsync(
+    propostaId, new SellerCompany("Loja Exemplo LTDA", "Loja Exemplo", "11222333000181", "contato@exemplo.com", "+55 (11) 99999-9999", new DateTime(2020, 1, 1)));
+
+var proposta = await client.Proposals.GetAsync(propostaId);
+Console.WriteLine($"{proposta.SellerDetails?.PersonType}: {proposta.SellerDetails?.Decision}");
+```
+
+Os documentos do vendedor vão por `UploadDocumentAsync` com `ProposalParticipant.Seller`, e os dados do veículo por `SendVehicleDetailsAsync`. Use `RequestSellerNotificationAsync` **ou** `SendSellerAsync`, não os dois. A recusa do vendedor remove o vendedor informado e devolve a loja para `SellerNotification`. Na notificação própria, repasse ao vendedor pessoa física o `SellerDetails.BiometryLink`. O refinanciamento não aceita intermediação (`Store.Integration.Intermediation`).
 
 ### Enviar documentos
 
@@ -153,7 +187,7 @@ A `Idempotency-Key` é **obrigatória** nesta rota. Gere uma chave **por envio**
 | --- | --- |
 | `client.Customers` | `UpsertAsync` (`POST v1/customer/unified`), `CreateAsync`, `UpsertAddressAsync`, `UpsertProfessionalDataAsync` |
 | `client.Simulations` | `GetFinancingRangeAsync`, `GetRefinancingRangeAsync`, `CreateFinancingAsync`, `CreateRefinancingAsync`, `GetAsync`, `ListAsync` |
-| `client.Proposals` | `CreateAsync`, `GetAsync`, `ListAsync`, `SendVehicleDetailsAsync`, `SendDepositAccountAsync`, `UploadDocumentAsync` |
+| `client.Proposals` | `CreateAsync`, `GetAsync`, `ListAsync`, `SendVehicleDetailsAsync`, `SendDepositAccountAsync`, `UploadDocumentAsync`, `RequestSellerNotificationAsync`, `SendSellerAsync`, `SendSellerDecisionAsync`, `SendSellerDepositAccountAsync`, `SendSellerCompanyAsync` |
 | `client.Webhooks` | `CreateAsync`, `ListAsync`, `UpdateAsync`, `DeleteAsync` |
 | `client.V1.Simulations` | `GetFinancingRangeAsync(placa)`, `GetRefinancingRangeAsync(placa)`, `CreateFinancingAsync`, `CreateRefinancingAsync` (rotas v1, sem `cnpjLoja`) |
 | `client.V1.Proposals` | `CreateAsync` (`POST v1/proposal`), `GetAsync` (`GET v1/proposal/{id}`, formato resumido) |
@@ -172,10 +206,11 @@ O SDK gera uma `Idempotency-Key` (UUID) **por chamada lógica** e a repete em **
 | `Simulations.CreateFinancingAsync` e `CreateRefinancingAsync` (v2 e v1) | Automática | Sim |
 | `Proposals.CreateAsync` (v2 e v1) | Automática | Sim |
 | `Proposals.UploadDocumentAsync` | Obrigatória: a sua (`idempotencyKey`) ou uma gerada | Sim, com a mesma chave |
-| `Proposals.SendVehicleDetailsAsync`, `SendDepositAccountAsync` | Sem chave (reenviar substitui) | Sim |
+| `Proposals.SendVehicleDetailsAsync`, `SendDepositAccountAsync`, `SendSellerDepositAccountAsync` | Sem chave (reenviar substitui) | Sim |
 | `Webhooks.UpdateAsync`, `DeleteAsync` | Sem chave | Sim |
 | **`Customers.UpsertAsync`** (`POST v1/customer/unified`) | **Nunca automática** | **Só se você passar `idempotencyKey`** |
 | `Webhooks.CreateAsync` | Sem chave | **Não** (repetir cadastraria o webhook de novo) |
+| `Proposals.RequestSellerNotificationAsync`, `SendSellerAsync`, `SendSellerDecisionAsync`, `SendSellerCompanyAsync` | Sem chave | **Não** (a etapa avança e a repetição seria recusada com `422`) |
 
 > **Atenção ao `Customers.UpsertAsync`.** A chave muda o comportamento da rota. **Sem** `idempotencyKey` (o padrão), ela cria o cliente ou atualiza o cadastro se o CPF já existir (upsert), e por isso uma falha de rede **não é repetida** pelo SDK. **Com** `idempotencyKey`, ela só cria: se o CPF já estiver cadastrado, responde `409` (`Cpf.CpfAlreadyAdded`), e o SDK repete a chamada com a mesma chave. Para atualizar um cliente existente, não passe a chave.
 
@@ -276,7 +311,7 @@ Console.WriteLine($"{evento.ProposalId}: {evento.Status} ({evento.EventReason})"
 
 A assinatura é o HMAC-SHA256, em hexadecimal minúsculo, de `{t}.{corpo bruto}` com o `segredo_assinatura` (texto UTF-8) como chave, comparada em tempo constante. A tolerância de replay é de 5 minutos, nos dois sentidos (`Parse(rawBody, header, secret, tolerance)` aceita outro valor). Segredo vazio nunca valida. `ParseUnverified(rawBody)` (sem verificação) existe só para testes; `Parse` exige header e segredo, um `id_proposta` UUID válido, e recusa `t`/`v1` repetidos no header.
 
-`ProposalWebhookEvent` aceita os dois formatos de payload: o simples (`id_proposta`, `enum_status` e `status` em inglês) e o detalhado de propostas criadas por `POST v2/proposal`, com `EventReason`, `Buyer`, `Store` e as mesmas etapas e documentos da consulta (`IsDetailed`). Os `Buyer`/`Store` do evento têm o mesmo tipo de `ProposalDetails`, então a mesma lógica de pendências vale para os dois.
+`ProposalWebhookEvent` aceita os dois formatos de payload: o simples (`id_proposta`, `enum_status` e `status` em inglês) e o detalhado de propostas criadas por `POST v2/proposal`, com `EventReason` (inclusive `SellerAccepted` e `SellerRefused` na intermediação), `Buyer`, `Store`, `Seller`/`SellerDetails` e as mesmas etapas e documentos da consulta (`IsDetailed`). Os `Buyer`/`Seller`/`Store` do evento têm o mesmo tipo de `ProposalDetails`, então a mesma lógica de pendências vale para os dois.
 
 Use também `CredicarroWebhookEvent.VerifyAuthorization(headerRecebido, headerEsperado)` para conferir o header `Authorization` (`Basic ...` ou `Bearer ...`) configurado no cadastro, e deduplique as entregas pelo header `Idempotency-Key`. O sample `Credicarro.Sample.AspNetCore` mostra um endpoint completo, que lê o corpo bruto com limite de 1 MiB.
 

@@ -40,6 +40,12 @@ public class ApiRoutesTests
     [InlineData("v2/proposal/" + ProposalId + "/vehicle-detail", true)]
     [InlineData("v2/proposal/" + ProposalId + "/deposit-account", true)]
     [InlineData("v2/proposal/" + ProposalId + "/document", false)]
+    [InlineData("v2/proposal/" + ProposalId + "/seller/deposit-account", true)]
+    [InlineData("v2/proposal/" + ProposalId + "/seller/company", false)]
+    [InlineData("v2/proposal/" + ProposalId + "/seller/decision", false)]
+    [InlineData("v2/proposal/" + ProposalId + "/seller/notification", false)]
+    [InlineData("v2/proposal/" + ProposalId + "/seller", false)]
+    [InlineData("v2/proposal//seller/deposit-account", false)]
     public void IsReplaceSemantics_ReconheceVeiculoEContaDeRecebimento(string path, bool expected)
     {
         Assert.Equal(expected, ApiRoutes.IsReplaceSemantics(path));

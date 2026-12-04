@@ -16,7 +16,7 @@ namespace Credicarro.Webhooks.Models;
 /// <param name="RefusalReason">Motivo da recusa (<c>motivo_recusa</c>), quando houver.</param>
 /// <param name="EventDate">Momento em que o retrato foi montado (<c>data_evento</c>), só no detalhado.</param>
 /// <param name="Buyer">Comprador (<c>comprador</c>), só no detalhado.</param>
-/// <param name="Seller">Vendedor (<c>vendedor</c>); hoje sempre ausente.</param>
+/// <param name="Seller">Vendedor da intermediação (<c>vendedor</c>), só no detalhado e quando a proposta tem vendedor.</param>
 /// <param name="Store">Loja (<c>loja</c>), só no detalhado e quando a proposta foi feita em loja.</param>
 /// <param name="IsDetailed"><see langword="true"/> para o payload detalhado.</param>
 public sealed record ProposalWebhookEvent(
@@ -33,6 +33,9 @@ public sealed record ProposalWebhookEvent(
     ProposalParticipantState? Store,
     bool IsDetailed)
 {
+    /// <summary>Tipo de pessoa, decisão, link de biometria e empresa do vendedor da intermediação (<c>vendedor</c>), quando houver.</summary>
+    public IntermediationSeller? SellerDetails { get; init; }
+
     /// <summary>
     /// O que o seu sistema precisa enviar, a partir do retrato do evento detalhado (mesma regra de <c>ProposalDetails.GetPendingActions</c>).
     /// O evento simples não traz etapas: devolve lista vazia, e então consulte a proposta.

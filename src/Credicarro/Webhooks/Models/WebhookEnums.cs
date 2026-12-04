@@ -59,6 +59,12 @@ public enum ProposalEventReason
     /// <summary><c>DOCUMENTOS_ALTERADOS</c></summary>
     DocumentsChanged = 3,
 
+    /// <summary><c>VENDEDOR_ACEITOU</c></summary>
+    SellerAccepted = 4,
+
+    /// <summary><c>VENDEDOR_RECUSOU</c></summary>
+    SellerRefused = 5,
+
     [UnknownValue]
     Unknown = -1
 }

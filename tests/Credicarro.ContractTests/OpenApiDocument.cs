@@ -69,6 +69,13 @@ public sealed class OpenApiDocument
         return null;
     }
 
+    /// <summary>Códigos de resposta 2xx da operação.</summary>
+    public IReadOnlyList<string> SuccessCodes(string method, string path) =>
+        (Map(Get(Operation(method, path), "responses")) ?? [])
+            .Select(pair => pair.Key)
+            .Where(code => code.StartsWith("2", StringComparison.Ordinal))
+            .ToList();
+
     /// <summary>Parâmetros da operação (nome e local), com <c>$ref</c> resolvido.</summary>
     public IReadOnlyList<(string Name, string In)> Parameters(string method, string path)
     {

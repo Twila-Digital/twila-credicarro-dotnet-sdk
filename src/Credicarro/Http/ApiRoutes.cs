@@ -60,9 +60,11 @@ internal static class ApiRoutes
     /// <summary><c>POST v2/proposal/{id}/document</c></summary>
     public static bool IsDocumentUpload(string path) => IsProposalAction(path, "document");
 
-    /// <summary><c>POST v2/proposal/{id}/vehicle-detail</c> e <c>POST v2/proposal/{id}/deposit-account</c> (semântica de substituição).</summary>
+    /// <summary>
+    /// <c>POST v2/proposal/{id}/vehicle-detail</c>, <c>deposit-account</c> e <c>seller/deposit-account</c> (semântica de substituição).
+    /// </summary>
     public static bool IsReplaceSemantics(string path) =>
-        IsProposalAction(path, "vehicle-detail") || IsProposalAction(path, "deposit-account");
+        IsProposalAction(path, "vehicle-detail") || IsProposalAction(path, "deposit-account") || IsSellerAction(path, "deposit-account");
 
     /// <summary><c>PUT/DELETE v1/webhook/{id}</c></summary>
     public static bool IsWebhookResource(string path)
@@ -73,6 +75,18 @@ internal static class ApiRoutes
             && string.Equals(segments[0], "v1", StringComparison.OrdinalIgnoreCase)
             && string.Equals(segments[1], "webhook", StringComparison.OrdinalIgnoreCase)
             && segments[2].Length > 0;
+    }
+
+    private static bool IsSellerAction(string path, string action)
+    {
+        var segments = path.Split('/');
+
+        return segments.Length == 5
+            && string.Equals(segments[0], "v2", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(segments[1], "proposal", StringComparison.OrdinalIgnoreCase)
+            && segments[2].Length > 0
+            && string.Equals(segments[3], "seller", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(segments[4], action, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsProposalAction(string path, string action)

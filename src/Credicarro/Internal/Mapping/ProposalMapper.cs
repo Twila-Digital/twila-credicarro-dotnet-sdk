@@ -1,3 +1,4 @@
+using System.Globalization;
 using Credicarro.Internal.Generated.Proposals;
 using Credicarro.Proposals.Models;
 using Credicarro.Serialization;
@@ -97,6 +98,94 @@ internal static class ProposalMapper
             upload.File.Content);
     }
 
+    public static SellerNotificationRequestWire ToWire(SellerNotificationRequest request)
+    {
+        if (request is null)
+            throw new ArgumentNullException(nameof(request));
+
+        return new SellerNotificationRequestWire(ToWire(request.PersonType), request.Email, request.PhoneNumber);
+    }
+
+    public static SellerRequestWire ToWire(ProposalSeller seller)
+    {
+        if (seller is null)
+            throw new ArgumentNullException(nameof(seller));
+
+        var personType = ToWire(seller.PersonType);
+
+        if (seller.PersonType == SellerPersonType.Individual && string.IsNullOrWhiteSpace(seller.Cpf))
+            throw new ArgumentException("O CPF é obrigatório para o vendedor pessoa física.", nameof(seller));
+
+        if (seller.PersonType == SellerPersonType.Company && string.IsNullOrWhiteSpace(seller.Cnpj))
+            throw new ArgumentException("O CNPJ é obrigatório para o vendedor lojista.", nameof(seller));
+
+        return new SellerRequestWire(
+            personType,
+            seller.Name,
+            seller.PersonType == SellerPersonType.Individual ? seller.Cpf : null,
+            seller.PersonType == SellerPersonType.Company ? seller.Cnpj : null,
+            seller.Email,
+            seller.PhoneNumber);
+    }
+
+    public static SellerDecisionRequestWire ToWire(SellerDecision decision) => decision switch
+    {
+        SellerDecision.Accepted => new SellerDecisionRequestWire("ACEITO"),
+        SellerDecision.Refused => new SellerDecisionRequestWire("RECUSADO"),
+        _ => throw new ArgumentException("A decisão do vendedor deve ser Accepted ou Refused.", nameof(decision))
+    };
+
+    public static SellerDepositAccountRequestWire ToWire(SellerDepositAccount account)
+    {
+        if (account is null)
+            throw new ArgumentNullException(nameof(account));
+
+        return new SellerDepositAccountRequestWire(
+            account.HolderDocument,
+            account.BankCode,
+            account.Branch,
+            account.BranchDigit,
+            account.AccountNumber,
+            account.AccountDigit,
+            ToWire(account.AccountType));
+    }
+
+    public static SellerCompanyRequestWire ToWire(SellerCompany company)
+    {
+        if (company is null)
+            throw new ArgumentNullException(nameof(company));
+
+        return new SellerCompanyRequestWire(
+            company.LegalName,
+            company.TradeName,
+            company.Cnpj,
+            company.Email,
+            company.PhoneNumber,
+            company.OpeningDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+    }
+
+    public static string ToWire(SellerPersonType personType) => personType switch
+    {
+        SellerPersonType.Individual => "FISICA",
+        SellerPersonType.Company => "JURIDICA",
+        _ => throw new ArgumentException("O tipo de pessoa do vendedor não é válido.", nameof(personType))
+    };
+
+    public static SellerPersonType ParsePersonType(string? name) => name?.Trim().ToUpperInvariant() switch
+    {
+        "FISICA" => SellerPersonType.Individual,
+        "JURIDICA" => SellerPersonType.Company,
+        _ => SellerPersonType.Unknown
+    };
+
+    public static SellerDecision ParseDecision(string? name) => name?.Trim().ToUpperInvariant() switch
+    {
+        "INFORMADO" => SellerDecision.Informed,
+        "ACEITO" => SellerDecision.Accepted,
+        "RECUSADO" => SellerDecision.Refused,
+        _ => SellerDecision.Unknown
+    };
+
     public static string ToWire(ProposalParticipant participant) => participant switch
     {
         ProposalParticipant.Buyer => "COMPRADOR",
@@ -130,7 +219,11 @@ internal static class ProposalMapper
             wire.LinkBiometria,
             ToPublic(wire.Comprador),
             ToPublic(wire.Vendedor),
-            ToPublic(wire.Loja));
+            ToPublic(wire.Loja))
+        {
+            IsIntermediation = wire.Intermediacao ?? false,
+            SellerDetails = ToSellerDetails(wire.Vendedor)
+        };
     }
 
     public static ProposalSummary ToPublic(ProposalResponseWire wire) => new(
@@ -157,6 +250,40 @@ internal static class ProposalMapper
             ToPublic(wire.StatusAtivo),
             ToPublic(wire.EtapasConcluidas),
             ToPublic(wire.Documentos));
+    }
+
+    public static ProposalParticipantState? ToPublic(ProposalSellerWire? wire)
+    {
+        if (wire is null)
+            return null;
+
+        return new ProposalParticipantState(
+            wire.Cpf ?? wire.Cnpj,
+            wire.EnumBiometria is { } biometry ? EnumMapping.FromWireValue<BiometryStatus>(biometry) : (BiometryStatus?)null,
+            wire.EnumBiometria,
+            wire.Biometria,
+            ToPublic(wire.StatusAtivo),
+            ToPublic(wire.EtapasConcluidas),
+            ToPublic(wire.Documentos));
+    }
+
+    public static IntermediationSeller? ToSellerDetails(ProposalSellerWire? wire)
+    {
+        if (wire is null)
+            return null;
+
+        return new IntermediationSeller(
+            ParsePersonType(wire.TipoPessoa),
+            wire.TipoPessoa,
+            wire.Cpf,
+            wire.Cnpj,
+            ParseDecision(wire.Decisao),
+            wire.Decisao,
+            wire.DataDecisao,
+            wire.LinkBiometria,
+            wire.Empresa is { } company
+                ? new SellerCompanyDetails(company.RazaoSocial, company.NomeFantasia, company.Cnpj, company.DataAbertura)
+                : null);
     }
 
     public static ProposalParticipantState? ToPublic(ProposalStoreWire? wire)

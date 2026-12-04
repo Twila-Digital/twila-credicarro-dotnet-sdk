@@ -50,4 +50,36 @@ public interface IProposalsClient
     /// </para>
     /// </summary>
     Task UploadDocumentAsync(Guid proposalId, ProposalDocumentUpload upload, string? idempotencyKey = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pede à Credicarro que convide o vendedor da intermediação (<c>POST v2/proposal/{id}/seller/notification</c>, resposta
+    /// <c>202</c>), com a loja na etapa <c>NOTIFICACAO_VENDEDOR</c> e a notificação pela Credicarro. Use esta rota ou
+    /// <see cref="SendSellerAsync"/>, não as duas. Não é repetida automaticamente.
+    /// </summary>
+    Task RequestSellerNotificationAsync(Guid proposalId, SellerNotificationRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Informa o vendedor da intermediação (<c>POST v2/proposal/{id}/seller</c>, resposta <c>201</c>), com a loja na etapa
+    /// <c>NOTIFICACAO_VENDEDOR</c>. O vendedor pessoa física precisa estar cadastrado antes. Não é repetida automaticamente.
+    /// </summary>
+    Task SendSellerAsync(Guid proposalId, ProposalSeller seller, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Registra o aceite ou a recusa do vendedor (<c>POST v2/proposal/{id}/seller/decision</c>, resposta <c>204</c>), só na
+    /// notificação própria e com o vendedor na etapa <c>ACEITE_VENDEDOR</c>. Aceita <see cref="SellerDecision.Accepted"/> ou
+    /// <see cref="SellerDecision.Refused"/>. Não é repetida automaticamente.
+    /// </summary>
+    Task SendSellerDecisionAsync(Guid proposalId, SellerDecision decision, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Envia a conta de recebimento do vendedor da intermediação (<c>POST v2/proposal/{id}/seller/deposit-account</c>, resposta
+    /// <c>204</c>). Reenviar substitui a conta, então o SDK repete a chamada em falhas transitórias.
+    /// </summary>
+    Task SendSellerDepositAccountAsync(Guid proposalId, SellerDepositAccount account, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Envia os dados da empresa do vendedor lojista (<c>POST v2/proposal/{id}/seller/company</c>, resposta <c>204</c>), com o
+    /// vendedor na etapa <c>DADOS_EMPRESA</c>. Não é repetida automaticamente.
+    /// </summary>
+    Task SendSellerCompanyAsync(Guid proposalId, SellerCompany company, CancellationToken cancellationToken = default);
 }

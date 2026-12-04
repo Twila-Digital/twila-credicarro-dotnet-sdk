@@ -64,6 +64,11 @@ public sealed class WireContractTests(OpenApiSchemaFixture fixture)
         yield return Case(typeof(VehicleDetailRequestWire), "post", "/v2/proposal/{propostaId}/vehicle-detail", Request);
         yield return Case(typeof(DepositAccountRequestWire), "post", "/v2/proposal/{propostaId}/deposit-account", Request);
         yield return Case(typeof(DocumentUploadRequestWire), "post", "/v2/proposal/{propostaId}/document", Request);
+        yield return Case(typeof(SellerNotificationRequestWire), "post", "/v2/proposal/{propostaId}/seller/notification", Request);
+        yield return Case(typeof(SellerRequestWire), "post", "/v2/proposal/{propostaId}/seller", Request);
+        yield return Case(typeof(SellerDecisionRequestWire), "post", "/v2/proposal/{propostaId}/seller/decision", Request);
+        yield return Case(typeof(SellerDepositAccountRequestWire), "post", "/v2/proposal/{propostaId}/seller/deposit-account", Request);
+        yield return Case(typeof(SellerCompanyRequestWire), "post", "/v2/proposal/{propostaId}/seller/company", Request);
 
         yield return Case(typeof(CreateWebhookRequestWire), "post", "/v1/webhook", Request);
         yield return Case(typeof(CreateWebhookResponseWire), "post", "/v1/webhook", Response);
@@ -128,6 +133,11 @@ public sealed class WireContractTests(OpenApiSchemaFixture fixture)
         "post /v2/proposal/{propostaId}/vehicle-detail",
         "post /v2/proposal/{propostaId}/deposit-account",
         "post /v2/proposal/{propostaId}/document",
+        "post /v2/proposal/{propostaId}/seller/notification",
+        "post /v2/proposal/{propostaId}/seller",
+        "post /v2/proposal/{propostaId}/seller/decision",
+        "post /v2/proposal/{propostaId}/seller/deposit-account",
+        "post /v2/proposal/{propostaId}/seller/company",
         "post /v1/proposal",
         "get /v1/proposal/{propostaId}",
         "get /v1/proposal",
@@ -153,6 +163,21 @@ public sealed class WireContractTests(OpenApiSchemaFixture fixture)
             Assert.True(declared.Contains(name), $"{method.ToUpperInvariant()} {path} não declara o parâmetro de query '{name}'.");
 
         Assert.Equal(expected.Length, declared.Length);
+    }
+
+    [Theory]
+    [InlineData("post", "/v2/proposal/{propostaId}/vehicle-detail", "204")]
+    [InlineData("post", "/v2/proposal/{propostaId}/deposit-account", "204")]
+    [InlineData("post", "/v2/proposal/{propostaId}/document", "204")]
+    [InlineData("post", "/v2/proposal/{propostaId}/seller/notification", "202")]
+    [InlineData("post", "/v2/proposal/{propostaId}/seller", "201")]
+    [InlineData("post", "/v2/proposal/{propostaId}/seller/decision", "204")]
+    [InlineData("post", "/v2/proposal/{propostaId}/seller/deposit-account", "204")]
+    [InlineData("post", "/v2/proposal/{propostaId}/seller/company", "204")]
+    public void OperationsWithoutResponseBodyKeepTheDocumentedSuccessStatus(string method, string path, string expected)
+    {
+        Assert.Equal(new[] { expected }, fixture.Document.SuccessCodes(method, path));
+        Assert.Null(fixture.Document.ResponseSchema(method, path));
     }
 
     [Fact]
@@ -210,6 +235,33 @@ public sealed class WireContractTests(OpenApiSchemaFixture fixture)
         Assert.Equal(
             new[] { "CORRENTE", "PAGAMENTO", "POUPANCA" },
             document.EnumValues(document.Property(deposit, "tipoConta")).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+
+        var sellerDeposit = document.RequestSchema("post", "/v2/proposal/{propostaId}/seller/deposit-account");
+        Assert.Equal(
+            new[] { "CORRENTE", "PAGAMENTO", "POUPANCA" },
+            document.EnumValues(document.Property(sellerDeposit, "tipoConta")).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+
+        var seller = document.Property(v2, "vendedor");
+        foreach (var personType in document.EnumValues(document.Property(seller, "tipo_pessoa")))
+            Assert.NotEqual(SellerPersonType.Unknown, ProposalMapper.ParsePersonType(personType));
+
+        foreach (var decision in document.EnumValues(document.Property(seller, "decisao")))
+            Assert.NotEqual(SellerDecision.Unknown, ProposalMapper.ParseDecision(decision));
+
+        Assert.Equal(Members<SellerPersonType>(), document.EnumValues(document.Property(seller, "tipo_pessoa")).Count);
+        Assert.Equal(Members<SellerDecision>(), document.EnumValues(document.Property(seller, "decisao")).Count);
+        Assert.Equal(Members<ProposalStep>(), document.EnumValues(document.Property(document.Property(seller, "status_ativo"), "etapa")).Count);
+
+        foreach (var route in new[] { "/v2/proposal/{propostaId}/seller/notification", "/v2/proposal/{propostaId}/seller" })
+        {
+            Assert.Equal(
+                new[] { "FISICA", "JURIDICA" },
+                document.EnumValues(document.Property(document.RequestSchema("post", route), "tipo_pessoa")).OrderBy(x => x, StringComparer.Ordinal).ToArray());
+        }
+
+        Assert.Equal(
+            new[] { "ACEITO", "RECUSADO" },
+            document.EnumValues(document.Property(document.RequestSchema("post", "/v2/proposal/{propostaId}/seller/decision"), "decisao")).OrderBy(x => x, StringComparer.Ordinal).ToArray());
     }
 
     private static int Members<TEnum>() where TEnum : struct, Enum =>
