@@ -23,7 +23,7 @@ public enum PendingActionKind
     /// <summary>
     /// Etapa <c>ACEITE_VENDEDOR</c> (13) do vendedor: na notificação própria, registrar a decisão; na notificação pela Credicarro, aguardar o vendedor.
     /// </summary>
-    RecordSellerDecision = 6,
+    SendSellerDecision = 6,
 
     /// <summary>Etapa <c>CONTA_RECEBIMENTO</c> (5) do vendedor: enviar a conta de recebimento do vendedor (intermediação).</summary>
     SendSellerDepositAccount = 7,

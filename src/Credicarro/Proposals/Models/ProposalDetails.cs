@@ -78,7 +78,7 @@ internal static class PendingActionResolver
         var kind = active.ActionOwner switch
         {
             ActionOwner.Integrator => IntegratorKind(participant, active.Step),
-            ActionOwner.Customer when participant == ProposalParticipant.Seller && active.Step == ProposalStep.SellerAcceptance => PendingActionKind.RecordSellerDecision,
+            ActionOwner.Customer when participant == ProposalParticipant.Seller && active.Step == ProposalStep.SellerAcceptance => PendingActionKind.SendSellerDecision,
             _ => null
         };
 

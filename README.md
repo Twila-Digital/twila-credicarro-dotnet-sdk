@@ -112,7 +112,7 @@ Para refinanciamento use `GetRefinancingRangeAsync` e `CreateRefinancingAsync` (
 | `VehicleDetails` (8) | Qualquer | `SendVehicleDetails` | `Proposals.SendVehicleDetailsAsync` |
 | `DepositAccount` (5) | Comprador | `SendDepositAccount` | `Proposals.SendDepositAccountAsync` (refinanciamento) |
 | `SellerNotification` (3) | Loja | `NotifySeller` | `Proposals.RequestSellerNotificationAsync` ou `SendSellerAsync` (intermediação) |
-| `SellerAcceptance` (13) | Vendedor | `RecordSellerDecision` | Na notificação própria, `Proposals.SendSellerDecisionAsync`; na notificação pela Credicarro, aguardar o vendedor |
+| `SellerAcceptance` (13) | Vendedor | `SendSellerDecision` | Na notificação própria, `Proposals.SendSellerDecisionAsync`; na notificação pela Credicarro, aguardar o vendedor |
 | `DepositAccount` (5) | Vendedor | `SendSellerDepositAccount` | `Proposals.SendSellerDepositAccountAsync` |
 | `CompanyDetails` (14) | Vendedor lojista | `SendSellerCompany` | `Proposals.SendSellerCompanyAsync` |
 

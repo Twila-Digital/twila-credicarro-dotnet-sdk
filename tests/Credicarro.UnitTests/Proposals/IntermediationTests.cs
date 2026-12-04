@@ -188,7 +188,7 @@ public class IntermediationTests
             PendingActionKind.NotifySeller,
             Assert.Single(Details(null, null, State(ProposalStep.SellerNotification, ActionOwner.Integrator)).GetPendingActions()).Kind);
         Assert.Equal(
-            PendingActionKind.RecordSellerDecision,
+            PendingActionKind.SendSellerDecision,
             Assert.Single(Details(null, State(ProposalStep.SellerAcceptance, ActionOwner.Customer), null).GetPendingActions()).Kind);
         Assert.Equal(
             PendingActionKind.SendSellerDepositAccount,
